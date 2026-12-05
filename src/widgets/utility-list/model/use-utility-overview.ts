@@ -1,7 +1,7 @@
 import { type MaybeRefOrGetter, computed, toValue } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 
-import { automated, isPaid } from '@/features/utility-month'
+import { isPaid } from '@/features/utility-month'
 import { call } from '@/shared/api/ipc'
 import { useStoreTree } from '@/shared/api/queries'
 import { keepPreviousFor } from '@/shared/lib/query'
@@ -51,10 +51,10 @@ export function useUtilityOverview(asked?: MaybeRefOrGetter<string | undefined>)
     placeholderData: keepPreviousFor(propertyId),
   })
   const due = computed(() => billDueDate(period, bill.data.value?.pay_day ?? null))
-  /** Nothing of the bill is left to pay: every counted line already has its payment. */
+  /** Nothing of the bill is left to pay: every line already has its payment. */
   const paid = computed(() => {
     const lines = bill.data.value?.lines ?? []
-    return lines.length > 0 && lines.every((line) => isPaid(line) || automated(line))
+    return lines.length > 0 && lines.every(isPaid)
   })
   const currency = computed(() => bill.data.value?.lines[0]?.item.currency ?? '')
   const pending = computed(() => tree.isPending.value || items.isPending.value)

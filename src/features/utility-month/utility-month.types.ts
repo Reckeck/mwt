@@ -13,8 +13,8 @@ export interface UtilityMonthDialogProps {
 /** One item of the home in the month sheet. */
 export interface MonthRowModel {
   line: UtilityBillLine
-  /** Paid already / an automation pays it / still to pay. */
-  state: 'paid' | 'automated' | 'open'
+  /** Paid already / still to pay. */
+  state: 'paid' | 'open'
   fields: MeterField[]
   /** What the typed readings used per zone; `null` until they make a number. */
   used: number[] | null

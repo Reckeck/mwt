@@ -6,7 +6,6 @@
   "utilityStatus.due": "to pay ",
   "utilityStatus.until": "by {date}",
   "utilityStatus.noReading": "no readings",
-  "utilityStatus.automated": "an automation pays on {date}",
   "utilityStatus.pay": "Pay",
   "utilityStatus.enter": "Enter",
   "utilityStatus.addItem": "+ Item",

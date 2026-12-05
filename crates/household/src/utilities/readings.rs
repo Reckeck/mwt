@@ -18,6 +18,8 @@ pub struct ReadingInput<'input> {
     pub period: &'input str,
     pub day: Option<u8>,
     pub zone: Option<&'input str>,
+    /// A new meter starts here (a move); it may be below the earlier readings.
+    pub restart: bool,
 }
 
 /// Names a reading by its meter, zone and day. The rule belongs to the sync
@@ -47,6 +49,7 @@ pub(super) fn plan_reading(
         period,
         day,
         zone,
+        restart,
     } = input;
     let item = items
         .iter()
@@ -97,16 +100,18 @@ pub(super) fn plan_reading(
         recorded_at: now.to_string(),
         day,
         zone: zone.clone(),
+        restart,
     };
     // Named by meter, zone and day: the same reading made on two devices
     // is one record.
     reading.id = name(item_id, zone.as_deref(), &reading.sort_key());
     let key = reading.sort_key();
     let readings = readings_in(stored, item_id, zone.as_deref());
-    if let Some(before) = readings
-        .iter()
-        .rev()
-        .find(|reading| reading.sort_key() < key)
+    if !restart
+        && let Some(before) = readings
+            .iter()
+            .rev()
+            .find(|reading| reading.sort_key() < key)
         && value < before.value
     {
         return Err(Error::InvalidInput(format!(
@@ -114,7 +119,10 @@ pub(super) fn plan_reading(
             before.value
         )));
     }
-    if let Some(after) = readings.iter().find(|reading| reading.sort_key() > key)
+    if let Some(after) = readings
+        .iter()
+        .find(|reading| reading.sort_key() > key)
+        .filter(|after| !after.restart)
         && value > after.value
     {
         return Err(Error::InvalidInput(format!(
@@ -163,6 +171,7 @@ pub fn plan_update_reading(
         period,
         day,
         zone: old.zone.as_deref(),
+        restart: old.restart,
     };
     Ok(ReadingMove {
         old_id: id.to_string(),

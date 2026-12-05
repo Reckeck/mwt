@@ -4,6 +4,8 @@
 use kopek_base::Amount;
 use kopek_base::utilities_formula::{self, FormulaInput, FormulaIssue, ZoneValues};
 
+use super::types::MoveSplitInput;
+
 /// One zone's readings for a formula preview.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -30,6 +32,11 @@ pub struct UtilityFormulaInput {
     /// Days between the readings; a month when not given.
     #[serde(default)]
     pub days: Option<u32>,
+    /// A move inside the month: a one-rate meter's consumption is
+    /// (out − previous) + (current − in).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub move_split: Option<MoveSplitInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -61,7 +68,7 @@ pub fn preview_utility_formula(input: &UtilityFormulaInput) -> UtilityFormulaPre
         .map(|zone| (zone.clone(), zoned(Some(zone))))
         .collect();
     let total = if zones.is_empty() {
-        zoned(None)
+        split_values(zoned(None), input.move_split.as_ref())
     } else {
         zones
             .iter()
@@ -101,5 +108,18 @@ pub fn preview_utility_formula(input: &UtilityFormulaInput) -> UtilityFormulaPre
             consumption,
             issue: Some(issue),
         },
+    }
+}
+
+/// A one-rate meter after a move: the start becomes `current − consumption`,
+/// so the amount math stays as for a plain month.
+fn split_values(values: ZoneValues, split: Option<&MoveSplitInput>) -> ZoneValues {
+    let Some(split) = split else {
+        return values;
+    };
+    let used = (split.out_reading - values.previous) + (values.current - split.in_reading);
+    ZoneValues {
+        current: values.current,
+        previous: values.current - used,
     }
 }

@@ -1,17 +1,18 @@
 import { type Ref, computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useQuery } from '@tanstack/vue-query'
 
-import { call } from '@/shared/api/ipc'
 import { useStoreTree } from '@/shared/api/queries'
 import { required, useFormValidation } from '@/shared/lib/form'
 import { localDate } from '@/shared/lib/planning'
 import { flattenStoreTree } from '@/shared/lib/store-tree'
 
+import { meterFields } from '../lib/meter-fields'
 import { totalOf } from '../lib/month-calc'
+import { movable } from '../lib/month-move'
 import type { UtilityMonthDialogProps } from '../utility-month.types'
 import { useItemTrends } from './use-item-trends'
 import { useMonthBills } from './use-month-bills'
+import { useMonthMove } from './use-month-move'
 import { useMonthRows } from './use-month-rows'
 import { useMonthSave } from './use-month-save'
 
@@ -35,16 +36,6 @@ export function useUtilityMonth(props: UtilityMonthDialogProps, open: Ref<boolea
   const itemIds = computed(() => (bill.value?.lines ?? []).map((line) => line.item.id))
   const trends = useItemTrends(itemIds, open)
 
-  const automations = useQuery({
-    queryKey: ['automations'],
-    queryFn: () => call<Automation[]>('list_automations'),
-    enabled: open,
-  })
-  const automationName = (line: UtilityBillLine) => {
-    const id = 'housing' in line.item.kind ? line.item.kind.housing.automation_id : null
-    return automations.data.value?.find((entry) => entry.id === id)?.name ?? null
-  }
-
   const tree = useStoreTree(open)
   const nodes = computed(() => flattenStoreTree(tree.data.value ?? []))
   const wallets = computed(() =>
@@ -65,7 +56,10 @@ export function useUtilityMonth(props: UtilityMonthDialogProps, open: Ref<boolea
     { immediate: true },
   )
 
-  const state = useMonthRows(bill, trends, period, open)
+  const move = useMonthMove(() => props.propertyId, period, open)
+  const state = useMonthRows(bill, trends, period, open, move.move)
+  /** A one-rate meter without a move on it: the block is worth showing. */
+  const movableMeters = computed(() => meterFields(bill.value?.lines ?? []).some(movable))
   const today = localDate(new Date())
   const date = computed({
     get: () => pickedDate.value ?? today,
@@ -76,6 +70,7 @@ export function useUtilityMonth(props: UtilityMonthDialogProps, open: Ref<boolea
 
   const clear = () => {
     state.reset()
+    move.reset()
     pickedDate.value = null
   }
   watch(period, clear)
@@ -85,12 +80,13 @@ export function useUtilityMonth(props: UtilityMonthDialogProps, open: Ref<boolea
     clear()
   })
 
-  const save = useMonthSave({ props, period, date, storeId, state, trends })
+  const save = useMonthSave({ props, period, date, storeId, state, trends, move: move.move })
   /** What the pressed button needs: paying wants a ticked row and a wallet, saving readings only valid readings. */
   const goal = ref<'pay' | 'readings'>('pay')
   const form = useFormValidation(
     () => ({
       ...save.readingErrors.value,
+      moveDay: goal.value === 'pay' ? move.dayError() : null,
       store: goal.value === 'pay' && state.chosen.value.length ? required(storeId.value, 'pick') : null,
       lines: goal.value === 'pay' && !state.chosen.value.length ? t('validation.billLines') : null,
     }),
@@ -116,7 +112,8 @@ export function useUtilityMonth(props: UtilityMonthDialogProps, open: Ref<boolea
     total,
     form,
     submit,
-    automationName,
+    move,
+    movableMeters,
     ...save,
   }
 }

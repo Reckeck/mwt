@@ -155,6 +155,10 @@ pub struct UtilityBillLine {
     /// the trend's forecast, else its average («≈ 1 270 ₽»).
     #[serde(default)]
     pub estimate: Option<Amount>,
+    /// The month holds a restart (a move): what each meter used.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub split: Option<MeterSplit>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -218,6 +222,40 @@ pub struct PayUtilityLine {
     /// A multi-rate meter: the readings per zone (instead of `reading`).
     #[serde(default)]
     pub zone_readings: Vec<ZoneReadingInput>,
+    /// A one-rate meter after a move inside the month: the old room's last
+    /// reading and the new room's first one.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub move_split: Option<MoveSplitInput>,
+}
+
+/// A move inside a month: the old meter's reading on `day - 1`, the new
+/// meter's first reading on `day` (a restart). `day` is 2..=the month's last.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MoveSplitInput {
+    pub day: u8,
+    pub out_reading: Amount,
+    pub in_reading: Amount,
+}
+
+/// What a month's meter used before and after a restart (a move).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MeterSplit {
+    /// Used by the old meter, up to the move.
+    pub out: Amount,
+    /// Used by the new meter, from the move.
+    pub restart: Amount,
+    /// The old meter at the month's start.
+    #[serde(default)]
+    pub was: Amount,
+    /// The old meter at the move-out.
+    #[serde(default)]
+    pub out_reading: Amount,
+    /// The new meter at the move-in.
+    #[serde(default)]
+    pub in_reading: Amount,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

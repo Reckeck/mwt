@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { call } from '@/shared/api/ipc'
 
 import type { MeterField } from '../lib/meter-fields'
+import { type MoveTyped, moveReadings, moveSplitOf } from '../lib/month-move'
 import type { MonthRowModel, UtilityMonthDialogProps } from '../utility-month.types'
 import type { useMonthRows } from './use-month-rows'
 import { invalidateVaultData } from '@/shared/lib/vault-data'
@@ -17,19 +18,26 @@ export interface SaveContext {
   storeId: Ref<string>
   state: ReturnType<typeof useMonthRows>
   trends: Ref<Map<string, UtilityTrend | undefined>>
+  /** The move typed in the sheet; `null` while the switch is off. */
+  move: Ref<MoveTyped | null>
 }
 
 /** The two ways out of the month sheet: the typed readings alone, or the ticked rows paid with their readings. */
 export function useMonthSave(context: SaveContext) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
-  const { state, period } = context
+  const { state, period, move } = context
 
-  /** A field's typed reading that is new or different from the stored one. */
+  /** A field's typed reading that is new or different from the stored one; a meter in the move is paid with it only. */
   const changed = (rows: MonthRowModel[]): MeterField[] =>
     rows
       .flatMap((row) => row.fields)
-      .filter((field) => (state.values.value[field.key] ?? '').trim() && state.values.value[field.key] !== field.stored)
+      .filter(
+        (field) =>
+          !moveReadings(field, move.value) &&
+          (state.values.value[field.key] ?? '').trim() &&
+          state.values.value[field.key] !== field.stored,
+      )
 
   /** The month's stored reading of a field, to correct it rather than add a second one. */
   function storedId(field: MeterField): string | null {
@@ -60,6 +68,16 @@ export function useMonthSave(context: SaveContext) {
   }
 
   function lineOf(row: MonthRowModel): PayUtilityLine {
+    const split = row.fields.length === 1 ? moveSplitOf(row.fields[0], move.value) : null
+    if (split)
+      return {
+        item_id: row.line.item.id,
+        amount: row.amount,
+        reading: state.values.value[row.fields[0].key].trim(),
+        reading_day: null,
+        zone_readings: [],
+        move_split: split,
+      }
     const typed = changed([row])
     const single = typed.length === 1 && typed[0].zone === null
     return {
@@ -104,16 +122,24 @@ export function useMonthSave(context: SaveContext) {
     },
   })
 
+  /** The message under a meter's readings: below the previous one, missing around a move, or the new meter below its start. */
+  function readingError(field: MeterField): string | null {
+    const typed = (state.values.value[field.key] ?? '').trim()
+    const moved = moveReadings(field, move.value)
+    if (!moved)
+      return typed && !(Number(typed) >= Number(field.previous ?? 0))
+        ? t('utilitiesScreen.readings.belowPrevious')
+        : null
+    const out = moved.out.trim()
+    const into = moved.into.trim()
+    if (!typed && !out && !into) return null
+    if (!typed || !out || !into) return t('validation.required')
+    if (!(Number(out) >= Number(field.previous ?? 0))) return t('utilitiesScreen.readings.belowPrevious')
+    return Number(typed) >= Number(into) ? null : t('utilityMonth.belowMoveIn')
+  }
+
   const readingErrors = computed(() =>
-    Object.fromEntries(
-      state.rows.value
-        .flatMap((row) => row.fields)
-        .map((field) => {
-          const typed = (state.values.value[field.key] ?? '').trim()
-          const bad = typed && !(Number(typed) >= Number(field.previous ?? 0))
-          return [field.key, bad ? t('utilitiesScreen.readings.belowPrevious') : null]
-        }),
-    ),
+    Object.fromEntries(state.rows.value.flatMap((row) => row.fields).map((field) => [field.key, readingError(field)])),
   )
 
   return { saveOnly, pay, readingErrors }

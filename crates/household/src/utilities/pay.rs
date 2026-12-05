@@ -2,6 +2,8 @@
 //! payment per line, linked to its item. The plan is all or nothing: a line
 //! that fails leaves the document as it was, because nothing is written yet.
 
+use chrono::NaiveDate;
+use kopek_base::Amount;
 use kopek_base::calendar;
 use kopek_base::error::{Error, Result};
 use kopek_model::AssetRef;
@@ -12,13 +14,47 @@ use kopek_model::{KindDetails, PaymentTx, PriceStamp, Transaction, TxMeta};
 use super::items::{payee_of, utility_item};
 use super::payments::month_period;
 use super::readings::{ReadingInput, ReadingNamer, plan_reading};
-use super::types::{PayUtilityBillInput, UtilityBill};
+use super::types::{MoveSplitInput, PayUtilityBillInput, PayUtilityLine, UtilityBill};
 
 /// What paying a bill writes: the readings, then the payments.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BillPlan {
     pub readings: Vec<MeterReading>,
     pub payments: Vec<Transaction>,
+}
+
+/// A reading to write: the value, its zone, its day and whether it restarts the meter.
+type PlannedReading<'zone> = (Amount, Option<&'zone str>, Option<u8>, bool);
+
+/// The three readings of a move inside the month: the old meter's last one
+/// the day before, the new meter's first one on the move day (a restart), and
+/// the end of the period.
+fn split_readings<'zone>(
+    line: &PayUtilityLine,
+    split: &MoveSplitInput,
+    month: NaiveDate,
+) -> Result<Vec<PlannedReading<'zone>>> {
+    let last_day = u8::try_from(calendar::days_in_month(month)).unwrap_or(31);
+    if !line.zone_readings.is_empty() {
+        return Err(Error::InvalidInput(
+            "a move is not split across tariff zones".into(),
+        ));
+    }
+    let end = line
+        .reading
+        .ok_or_else(|| Error::InvalidInput("a move needs the reading at the month's end".into()))?;
+    let end_day = line.reading_day.unwrap_or(last_day);
+    if split.day < 2 || split.day > last_day || end_day <= split.day {
+        return Err(Error::InvalidInput(format!(
+            "the move day {} must be from the 2nd to before the last reading's day",
+            split.day
+        )));
+    }
+    Ok(vec![
+        (split.out_reading, None, Some(split.day - 1), false),
+        (split.in_reading, None, Some(split.day), true),
+        (end, None, Some(end_day), false),
+    ])
 }
 
 /// The readings and payments of `input` against the `bill` of its month.
@@ -57,17 +93,22 @@ pub fn plan_pay_utility_bill(
             )));
         }
         let mut readings = Vec::new();
-        if let Some(reading) = line.reading
+        if let Some(split) = &line.move_split {
+            readings.extend(split_readings(line, split, month)?);
+        } else if let Some(reading) = line.reading
             && line.zone_readings.is_empty()
         {
-            readings.push((reading, None));
+            readings.push((reading, None, line.reading_day, false));
         }
-        readings.extend(
-            line.zone_readings
-                .iter()
-                .map(|zoned| (zoned.reading, Some(zoned.zone.as_str()))),
-        );
-        for (value, zone) in readings {
+        readings.extend(line.zone_readings.iter().map(|zoned| {
+            (
+                zoned.reading,
+                Some(zoned.zone.as_str()),
+                line.reading_day,
+                false,
+            )
+        }));
+        for (value, zone, day, restart) in readings {
             let reading = plan_reading(
                 &doc.utility_items,
                 &stored,
@@ -75,8 +116,9 @@ pub fn plan_pay_utility_bill(
                     item_id: &item.id,
                     value,
                     period: &bill.period,
-                    day: line.reading_day,
+                    day,
                     zone,
+                    restart,
                 },
                 name,
                 now,

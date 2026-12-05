@@ -21,15 +21,9 @@ use super::rates::{item_at, rate_start};
 use super::trend::{hundred, meter_trend};
 use super::types::{TREND_MONTHS, UtilityBill, UtilityBillLine, UtilityPaymentDraft, ZoneBillLine};
 
-/// Rent an automation pays: shown on the bill, never part of what is paid by hand.
-fn paid_by_automation(item: &UtilityItem) -> bool {
-    matches!(
-        &item.kind,
-        UtilityKind::Housing {
-            automation_id: Some(_),
-            ..
-        }
-    )
+/// Rent is paid on its own day (its automation, or «Pay rent» in the rent card), not in the month's bill.
+fn is_rent(item: &UtilityItem) -> bool {
+    matches!(item.kind, UtilityKind::Housing { .. })
 }
 
 fn is_metered(item: &UtilityItem) -> bool {
@@ -161,7 +155,7 @@ pub fn utility_bill(
     let items: Vec<UtilityItem> = doc
         .utility_items
         .iter()
-        .filter(|item| item.property_id == property_id && item.active)
+        .filter(|item| item.property_id == property_id && item.active && !is_rent(item))
         .cloned()
         .collect();
     let mut lines = Vec::with_capacity(items.len());
@@ -181,6 +175,7 @@ pub fn utility_bill(
             credit: None,
             zones: Vec::new(),
             estimate: None,
+            split: None,
         };
         let mut unread = false;
         if let UtilityKind::Metered { .. } = item.kind {
@@ -190,6 +185,7 @@ pub fn utility_bill(
             match billable {
                 // Read (this month or an unpaid one before): start to end.
                 Some(month) if month.start.is_some() => {
+                    line.split = month.split;
                     line.previous_reading = month.start;
                     line.reading = Some(month.end);
                 }
@@ -223,10 +219,7 @@ pub fn utility_bill(
         }
         lines.push(line);
     }
-    let counted: Vec<&UtilityBillLine> = lines
-        .iter()
-        .filter(|line| !paid_by_automation(&line.item))
-        .collect();
+    let counted: Vec<&UtilityBillLine> = lines.iter().collect();
     let total = counted
         .iter()
         .filter_map(|line| line.amount.or(line.estimate))

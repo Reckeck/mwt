@@ -23,7 +23,8 @@ import PropertyCarFields from './PropertyCarFields.vue'
  * the purchase. The purchase currency is the consumer's `CurrencyPicker` in the `currency` slot (an entity does not
  * import another entity). A purchase recorded as an operation (Q94) is edited there: `purchaseRecorded` puts the
  * consumer's `purchase` slot (a link to the operation) in place of the price and date. A home may be «Аренда» (Q100):
- * then it has no purchase; «Другое» has no address (`propertyFieldsOf`).
+ * then it has no purchase, and the consumer's `rent` slot asks for its company and rent; «Другое» has no address
+ * (`propertyFieldsOf`).
  */
 const props = withDefaults(defineProps<PropertyFieldsProps>(), {
   idPrefix: 'property',
@@ -87,6 +88,7 @@ const areaLabel = computed(() => (kind.value === 'land' ? t('property.areaSotki'
       :disabled="props.rentLocked"
       data-property-rented
     />
+    <slot v-if="fields.rentable && draft.rented" name="rent" />
     <PropertyCarFields v-if="fields.car" v-model="draft" :id-prefix="props.idPrefix" :error="props.error" />
     <FormField v-if="fields.address" :for="id('address')" :label="t('property.address')">
       <Input :id="id('address')" v-model="draft.address" autocomplete="off" :placeholder="t('propertyForm.addressPlaceholder')" data-property-address />

@@ -205,6 +205,7 @@ pub fn plan_backdate_utility(
                 period: &row.period,
                 day: None,
                 zone,
+                restart: false,
             };
             let reading = plan_reading(&doc.utility_items, &stored, input, ctx.name, ctx.now_iso)?;
             if stored

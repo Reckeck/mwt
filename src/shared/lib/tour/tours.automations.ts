@@ -17,6 +17,8 @@ export const AUTOMATIONS_TOURS: Record<string, TourStep[]> = {
     { target: 'utility-delete', key: 'utilityDelete.tour', side: 'top' },
     // Q93b: «За прошлые месяцы…»; shown only while its sheet is open.
     { target: 'utility-backdate', key: 'utilityBackdate.tour', side: 'top' },
+    // Bill-move C: «Сверка с формулой»; shown only while a meter's sheet is open.
+    { target: 'utility-formula-audit', key: 'formulaAudit', side: 'top' },
   ],
   'money-payments-calendar': [
     { target: 'payments-month', key: 'paymentsCalendar.tour.month', side: 'bottom' },

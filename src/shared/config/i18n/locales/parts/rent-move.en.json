@@ -27,7 +27,6 @@
   "rentMove.credited": "credited",
   "rentMove.endedOn": "until {date}",
   "rentMove.movedOn": "moved {date}",
-  "rentMove.billCredit": "Credited for «{name}»:",
   "tour.propertyPage.rentMove.title": "Moving to another room",
   "tour.propertyPage.rentMove.body": "Moving to another room of the same company: the old room ends the day before, the unused days you paid for are credited against the new room's first payment (by the company's formula, or typed by hand), and the deposit moves with a difference only.",
   "whatsNew.rentMove.title": "Moving to another room",

@@ -5,11 +5,12 @@
 
 use crate::error::Result;
 use crate::household::utilities::{
-    BackdateContext, BackdateUtilityInput, BackdateUtilityResult, BillPlan, PayUtilityBillInput,
-    PropertySummary, ReadingInput, UtilityBill, UtilityDraft, UtilityPaymentDraft, link_payments,
-    plan_add_reading, plan_backdate_utility, plan_create_utility, plan_delete_utility,
-    plan_pay_utility_bill, plan_update_reading, plan_update_utility_from, require_reading,
-    unlinked_payment_ids, utility_bill as bill_of, utility_payment_draft as draft_of,
+    BackdateContext, BackdateUtilityInput, BackdateUtilityResult, BillPlan, FormulaAudit,
+    PayUtilityBillInput, PropertySummary, ReadingInput, UtilityBill, UtilityDraft,
+    UtilityPaymentDraft, link_payments, plan_add_reading, plan_backdate_utility,
+    plan_create_utility, plan_delete_utility, plan_pay_utility_bill, plan_update_reading,
+    plan_update_utility_from, require_reading, unlinked_payment_ids, utility_bill as bill_of,
+    utility_payment_draft as draft_of,
 };
 use crate::kernel::tx::Tx;
 use crate::model::VaultDoc;
@@ -57,6 +58,11 @@ pub fn utility_bill(
     )
 }
 
+/// A meter's formula against what was paid, with the formulas that would have given the paid money.
+pub fn utility_formula_audit(vault: &Session, item_id: &str, zone: &str) -> Result<FormulaAudit> {
+    crate::household::utilities::formula_audit(&vault.books(), item_id, zone)
+}
+
 fn automation_known(vault: &Session) -> impl Fn(&str) -> bool + '_ {
     |id| crate::usecases::planning::automations::automation(vault, id).is_ok()
 }
@@ -65,12 +71,12 @@ fn automation_known(vault: &Session) -> impl Fn(&str) -> bool + '_ {
 fn stamp_automation_company(doc: &mut VaultDoc, item: &UtilityItem) {
     let UtilityKind::Housing {
         automation_id: Some(automation_id),
-        contact_id,
         ..
     } = &item.kind
     else {
         return;
     };
+    let contact_id = crate::household::utilities::payee_of(doc, &item.property_id);
     let template = doc
         .workflows
         .iter_mut()
@@ -79,7 +85,7 @@ fn stamp_automation_company(doc: &mut VaultDoc, item: &UtilityItem) {
         .map(|automation| &mut automation.template)
         .next();
     if let Some(TransactionDraft::Payment(payment)) = template {
-        payment.meta.contact_id = contact_id.clone();
+        payment.meta.contact_id = contact_id;
     }
 }
 
@@ -173,6 +179,7 @@ pub fn add_meter_reading(
         period,
         day,
         zone,
+        restart: false,
     };
     let reading = plan_add_reading(&vault.doc, input, &reading_id, &now_iso())?;
     vault.transact(|tx| {

@@ -27,7 +27,6 @@
   "rentMove.credited": "зачтено",
   "rentMove.endedOn": "до {date}",
   "rentMove.movedOn": "переезд {date}",
-  "rentMove.billCredit": "Зачтено за «{name}»:",
   "tour.propertyPage.rentMove.title": "Переезд в другой номер",
   "tour.propertyPage.rentMove.body": "Переезд в другой номер той же компании: старый номер заканчивается накануне, неиспользованные оплаченные дни зачитываются в первом платеже нового (по формуле компании или вручную), депозит переносится — только разница.",
   "whatsNew.rentMove.title": "Переезд в другой номер",

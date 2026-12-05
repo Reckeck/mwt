@@ -1,13 +1,10 @@
 import { shiftPeriod } from '@/shared/lib/utility-period'
 
 import { type MeterField, usedOf } from './meter-fields'
+import { type MoveTyped, moveReadings, moveSplitOf, usedWithMove } from './month-move'
 
 /** How much of a month is paid: every counted item, some of them, or none. */
 export type MonthStatus = 'paid' | 'partly' | 'none'
-
-/** The rent an automation already pays: left out, so it is not paid twice. */
-export const automated = (line: UtilityBillLine) =>
-  'housing' in line.item.kind && Boolean(line.item.kind.housing.automation_id)
 
 export const isPaid = (line: UtilityBillLine) => Number(line.paid) > 0
 
@@ -16,19 +13,22 @@ export function lastMonths(last: string, count = 6): string[] {
   return Array.from({ length: count }, (_, index) => shiftPeriod(last, index - count + 1))
 }
 
-/** A month's state from its bill; items an automation pays do not count. `null` while the bill is not loaded. */
+/** A month's state from its bill; `null` while the bill is not loaded. */
 export function monthStatus(bill: UtilityBill | undefined): MonthStatus | null {
   if (!bill) return null
-  const counted = bill.lines.filter((line) => !automated(line))
-  const paid = counted.filter(isPaid).length
-  if (!counted.length || !paid) return 'none'
-  return paid === counted.length ? 'paid' : 'partly'
+  const paid = bill.lines.filter(isPaid).length
+  if (!bill.lines.length || !paid) return 'none'
+  return paid === bill.lines.length ? 'paid' : 'partly'
 }
 
 /** The typed readings of a meter's fields as the formula wants them; `null` until every zone is at or above its previous. */
-export function readingsOf(fields: MeterField[], typed: Record<string, string>): FormulaZoneReading[] | null {
+export function readingsOf(
+  fields: MeterField[],
+  typed: Record<string, string>,
+  move: MoveTyped | null = null,
+): FormulaZoneReading[] | null {
   if (!fields.length) return null
-  if (!fields.every((field) => usedOf(field.previous, typed[field.key] ?? '') !== null)) return null
+  if (!usedByZone(fields, typed, move)) return null
   return fields.map((field) => ({
     zone: field.zone,
     previous: field.previous ?? '0',
@@ -37,8 +37,17 @@ export function readingsOf(fields: MeterField[], typed: Record<string, string>):
 }
 
 /** What the typed readings of a meter used, per zone and in all; `null` until they are ready. */
-export function usedByZone(fields: MeterField[], typed: Record<string, string>): number[] | null {
-  const used = fields.map((field) => usedOf(field.previous, typed[field.key] ?? ''))
+export function usedByZone(
+  fields: MeterField[],
+  typed: Record<string, string>,
+  move: MoveTyped | null = null,
+): number[] | null {
+  const used = fields.map((field) => {
+    const typedNow = typed[field.key] ?? ''
+    const moved = moveReadings(field, move)
+    if (!moved) return usedOf(field.previous, typedNow)
+    return moveSplitOf(field, move) ? usedWithMove(field.previous, moved, typedNow) : null
+  })
   return used.every((value): value is number => value !== null) ? used : null
 }
 

@@ -18,10 +18,6 @@ const line = (id: string, kind: UtilityItem['kind'], over: Partial<UtilityBillLi
   }) as UtilityBillLine
 const meter = { metered: { unit: 'kWh', tariff: '6', formula: null, zones: [] } } as UtilityItem['kind']
 const fixed = { static: { amount: '700' } } as UtilityItem['kind']
-const rent = (automation: string | null) =>
-  ({
-    housing: { amount: '18000', deposit: '0', due_day: 17, automation_id: automation },
-  }) as unknown as UtilityItem['kind']
 const payment = { payment: { amount: '700' } } as unknown as Transaction
 
 describe('rowStatusOf', () => {
@@ -45,23 +41,13 @@ describe('rowStatusOf', () => {
   it('no reading: a meter without a sum, with its estimate', () => {
     expect(rowStatusOf(line('m', meter, { estimate: '1270' }), [])).toEqual({ kind: 'noReading', estimate: '1270' })
   })
-
-  it('automated: rent an automation pays, with its day', () => {
-    expect(rowStatusOf(line('r', rent('auto-1'), { amount: '18000' }), [])).toEqual({ kind: 'automated', day: 17 })
-    expect(rowStatusOf(line('r', rent(null), { amount: '18000' }), [])).toEqual({ kind: 'due', amount: '18000' })
-  })
-
-  it('automated rent already paid is paid', () => {
-    expect(rowStatusOf(line('r', rent('auto-1'), { amount: '18000', paid: '18000' }), [payment]).kind).toBe('paid')
-  })
 })
 
 describe('monthTotals', () => {
-  it('adds paid and to pay; automated rent counts for neither', () => {
+  it('adds paid and to pay', () => {
     const rows: MonthItemRow[] = [
       { line: line('a', fixed), status: { kind: 'paid', amount: '700', tx: null } },
       { line: line('b', fixed), status: { kind: 'due', amount: '294' } },
-      { line: line('c', rent('x')), status: { kind: 'automated', day: 17 } },
     ]
     expect(monthTotals(rows)).toEqual({ paid: 700, toPay: 294, estimated: false })
   })

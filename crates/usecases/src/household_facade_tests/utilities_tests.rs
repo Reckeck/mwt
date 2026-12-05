@@ -332,6 +332,7 @@ fn the_bill_estimates_an_unread_meter_and_compares_with_its_average() {
                     reading: Some(amount(reading)),
                     reading_day: None,
                     zone_readings: Vec::new(),
+                    move_split: None,
                 }],
             },
             "UTC",
@@ -393,6 +394,7 @@ fn a_whole_bill_is_paid_at_once_and_linked_to_its_items() {
                     reading: Some(amount("1100")),
                     reading_day: None,
                     zone_readings: Vec::new(),
+                    move_split: None,
                 },
                 PayUtilityLine {
                     item_id: internet.id.clone(),
@@ -400,6 +402,7 @@ fn a_whole_bill_is_paid_at_once_and_linked_to_its_items() {
                     reading: None,
                     reading_day: None,
                     zone_readings: Vec::new(),
+                    move_split: None,
                 },
             ],
         },
@@ -452,6 +455,7 @@ fn a_failing_line_leaves_the_vault_untouched() {
                     reading: None,
                     reading_day: None,
                     zone_readings: Vec::new(),
+                    move_split: None,
                 },
                 // Below last month's reading: refused.
                 PayUtilityLine {
@@ -460,6 +464,7 @@ fn a_failing_line_leaves_the_vault_untouched() {
                     reading: Some(amount("900")),
                     reading_day: None,
                     zone_readings: Vec::new(),
+                    move_split: None,
                 },
             ],
         },
@@ -669,6 +674,7 @@ fn a_reading_without_a_day_does_not_block_a_later_one() {
         recorded_at: "2026-10-05T09:00:00Z".into(),
         day: None,
         zone: None,
+        restart: false,
     });
     crate::usecases::household::utilities::add_meter_reading(
         &mut vault,
@@ -928,6 +934,7 @@ fn a_two_rate_meter_reads_and_bills_per_zone() {
                 amount: amount("1000"),
                 reading: None,
                 reading_day: None,
+                move_split: None,
                 zone_readings: vec![
                     ZoneReadingInput {
                         zone: "день".into(),
@@ -967,6 +974,7 @@ fn the_preview_prices_the_typed_readings() {
             },
         ],
         days: None,
+        move_split: None,
     });
     assert_eq!(zoned.amount, Some(amount("60")));
     assert_eq!(zoned.consumption, Some(amount("15")));
@@ -980,6 +988,7 @@ fn the_preview_prices_the_typed_readings() {
             current: amount("130"),
         }],
         days: None,
+        move_split: None,
     });
     assert_eq!(plain.amount, Some(amount("150")));
     let broken = preview_utility_formula(&UtilityFormulaInput {
@@ -996,6 +1005,7 @@ fn plain_input() -> UtilityFormulaInput {
         zones: Vec::new(),
         readings: Vec::new(),
         days: None,
+        move_split: None,
     }
 }
 
@@ -1066,6 +1076,7 @@ fn a_reading_below_the_previous_one_is_flagged_not_rewritten() {
         recorded_at: "2026-10-20T00:00:00Z".into(),
         day: Some(20),
         zone: None,
+        restart: false,
     });
     let trend = crate::household::utilities::meter_trend(&vault.books(), &item.id, "UTC").unwrap();
     let october = trend
@@ -1100,6 +1111,7 @@ fn zones_are_compared_apart() {
         recorded_at: String::new(),
         day: Some(day),
         zone: Some(zone.into()),
+        restart: false,
     };
     let readings = vec![
         reading("day-1", "day", "500", 1),
@@ -1162,6 +1174,7 @@ fn a_bare_document_refuses_what_has_no_item_or_reading() {
         period: "2026-01",
         day: None,
         zone: None,
+        restart: false,
     };
     assert!(
         plan_add_reading(
@@ -1336,6 +1349,7 @@ fn paying_a_bill_is_one_commit() {
                 reading: Some(amount("1200")),
                 reading_day: None,
                 zone_readings: Vec::new(),
+                move_split: None,
             }],
         },
         "UTC",
@@ -1360,6 +1374,7 @@ fn a_planned_reading_is_stamped_with_the_given_time() {
         period: "2026-01",
         day: None,
         zone: None,
+        restart: false,
     };
     let reading = plan_add_reading(
         &vault.doc,

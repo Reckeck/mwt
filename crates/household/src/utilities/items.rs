@@ -25,9 +25,20 @@ pub fn utility_item<'doc>(doc: &'doc VaultDoc, id: &str) -> Result<&'doc Utility
         .ok_or_else(|| Error::Missing(format!("utility {id}")))
 }
 
-/// The company a home's bills are paid to: the one linked to its rent item. Every payment of
+/// The company a home's bills are paid to: the home's own contact (`Store.contact_id` of the
+/// top-level property), else the one linked to its rent item (older vaults). Every payment of
 /// the home's items (rent and utilities) is booked through it.
 pub fn payee_of(doc: &VaultDoc, property_id: &str) -> Option<String> {
+    let own = doc
+        .stores
+        .iter()
+        .find(|store| store.id == property_id && store.parent_id.is_none())
+        .and_then(|store| store.contact_id.clone())
+        .filter(|id| !id.is_empty());
+    own.or_else(|| rent_contact(doc, property_id))
+}
+
+fn rent_contact(doc: &VaultDoc, property_id: &str) -> Option<String> {
     doc.utility_items
         .iter()
         .filter(|item| item.property_id == property_id)

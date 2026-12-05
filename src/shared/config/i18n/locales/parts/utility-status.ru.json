@@ -6,7 +6,6 @@
   "utilityStatus.due": "к оплате ",
   "utilityStatus.until": "до {date}",
   "utilityStatus.noReading": "нет показаний",
-  "utilityStatus.automated": "платит автоматизация {date}",
   "utilityStatus.pay": "Оплатить",
   "utilityStatus.enter": "Внести",
   "utilityStatus.addItem": "+ Статья",

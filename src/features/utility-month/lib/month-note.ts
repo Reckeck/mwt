@@ -2,8 +2,6 @@ import { formatQuantity } from '@/shared/lib/format'
 import { type SumPart, composeSums } from '@/shared/lib/money-parts'
 import { itemAt } from '@/shared/lib/utility-rates'
 
-import { automated } from './month-calc'
-
 type T = (key: string, values?: Record<string, unknown>) => string
 
 export interface NoteInput {
@@ -13,12 +11,10 @@ export interface NoteInput {
   used: number[] | null
   /** The meter's sum from the typed readings, once worked out. */
   calculated: string | null
-  automation: string | null
 }
 
 /**
- * The line under an item's amount: «201 кВт·ч × 6,50 = 1 306,50 ฿», «как в прошлый раз», «аренда 17-го», who pays the
- * rent. The sums come as parts, so the row draws them as `<Money>`.
+ * The line under an item's amount: «201 кВт·ч × 6,50 = 1 306,50 ฿», «как в прошлый раз». The sums come as parts, so the row draws them as `<Money>`.
  */
 export function monthNote(input: NoteInput, t: T): SumPart[] {
   const { mark, parts } = composeSums()
@@ -28,16 +24,8 @@ export function monthNote(input: NoteInput, t: T): SumPart[] {
 }
 
 function noteText(input: NoteInput, t: T, money: (value: string | number) => string): string {
-  const { line, period, used, calculated, automation } = input
+  const { line, period, used, calculated } = input
   const { kind } = line.item
-  if ('housing' in kind) {
-    const day = kind.housing.due_day
-    if (automated(line))
-      return automation
-        ? t('utilitiesScreen.billSheet.automatedNamed', { name: automation, day })
-        : t('utilitiesScreen.billSheet.automated', { day })
-    return t('utilitiesScreen.billSheet.rent', { day })
-  }
   if (!('metered' in kind)) return t('utilitiesScreen.billSheet.asLastTime')
   if (calculated === null || used === null)
     return line.estimate

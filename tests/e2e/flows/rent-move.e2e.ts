@@ -104,9 +104,8 @@ test('a move can be typed by hand and is taken back by the undo', async ({ app }
   expect(await app.page.eval<number>(`${CALL} return (await call('list_utility_items')).length`)).toBe(before)
 })
 
-test("the new room's first bill carries the credit line", async ({ app }) => {
+test("the month's bill leaves the rent out; the card shows where the room moved from", async ({ app }) => {
   await app.unlock({ locale: 'ru' })
-  // Bills are for the month before today: the rent was paid for it and the move falls inside it.
   const BILL_MONTH = `(await import('/src/shared/lib/utility-period.ts')).billPeriodOf(new Date())`
   const { propertyId, month } = await app.page.eval<{ propertyId: string; month: string }>(`${prepare(BILL_MONTH)}
     await call('move_rent', { input: { item_id: item.id, move_date: period + '-11', new_name: 'Номер 404', amount: '25000', due_day: 1,
@@ -114,14 +113,10 @@ test("the new room's first bill carries the credit line", async ({ app }) => {
     ${REFRESH}
     return { propertyId: property.id, month: period }`)
   await app.at(`/stores/${propertyId}`, { width: 1280, theme: 'dark' })
-  await app.waitFor(`return document.querySelector('[data-month-chip="${month}"]') !== null`, 'the month chips')
-  await app.waitFor(`return document.querySelector('[data-utility-credit]') !== null`, 'the credit on the first bill')
-  expect(await app.text('[data-utility-credit]')).toContain('Зачтено за «Номер 101»')
-  expect(await app.exists('[data-utility-row] [data-utility-item]')).toBe(true)
-  await app.page.eval(`document.querySelector('[data-utility-credit]').scrollIntoView({ block: 'center' })`)
-  await app.screenshot('rent-move-bill-1280')
-  await app.at(`/stores/${propertyId}`, { width: 390, theme: 'dark' })
-  await app.waitFor(`return document.querySelector('[data-utility-credit]') !== null`, 'the credit line (phone)')
-  await app.page.eval(`document.querySelector('[data-utility-credit]').scrollIntoView({ block: 'center' })`)
-  await app.screenshot('rent-move-bill-390')
+  await app.waitFor(`return document.querySelector('[data-rent-moved-from]') !== null`, 'the moved-from line')
+  expect(await app.text('[data-rent-moved-from]')).toContain('Переезд из «Номер 101»')
+  const rentRows = await app.page.eval<number>(`${CALL}
+    const bill = await call('get_utility_bill', { propertyId: ${JSON.stringify(propertyId)}, period: ${JSON.stringify(month)} })
+    return bill.lines.filter((line) => 'housing' in line.item.kind).length`)
+  expect(rentRows).toBe(0)
 })

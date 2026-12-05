@@ -4,6 +4,7 @@ export { default as UtilityHistoryDialog } from './ui/UtilityHistoryDialog.vue'
 export { default as UtilitySheets } from './ui/UtilitySheets.vue'
 export { default as PropertySummaryCard } from './ui/PropertySummaryCard.vue'
 export { useUtilityProperty } from './model/use-utility-overview'
+export { useUtilityDraft } from './model/use-utility-draft'
 export { utilityHereLink, utilityLink } from './lib/utility-link'
 export * from './utility-list.types'
 /**

@@ -5,8 +5,11 @@ import { call } from '@/shared/api/ipc'
 import { itemAt } from '@/shared/lib/utility-rates'
 
 import { type MeterField, meterFields } from '../lib/meter-fields'
-import { amountText, automated, isPaid, readingsOf, usedByZone } from '../lib/month-calc'
+import { amountText, isPaid, readingsOf, usedByZone } from '../lib/month-calc'
+import { type MoveTyped, moveSplitOf } from '../lib/month-move'
 import type { MonthRowModel } from '../utility-month.types'
+
+const moveInput = (split: MoveSplitInput | null) => (split ? { move_split: split } : {})
 
 /**
  * The rows of the sheet from the month's bill: the readings typed so far, the amount each row prefills from them
@@ -17,6 +20,7 @@ export function useMonthRows(
   trends: ComputedRef<Map<string, UtilityTrend | undefined>>,
   period: Ref<string>,
   enabled: Ref<boolean>,
+  move: Ref<MoveTyped | null>,
 ) {
   const typed = ref<Record<string, string>>({})
   const amounts = ref<Record<string, string>>({})
@@ -40,13 +44,15 @@ export function useMonthRows(
       lines.value.map((line) => {
         const priced = itemAt(line.item, period.value).kind
         const meter = 'metered' in priced ? priced.metered : null
-        const readings = meter ? readingsOf(fieldsOf(line), values.value) : null
+        const fields = fieldsOf(line)
+        const readings = meter ? readingsOf(fields, values.value, move.value) : null
         const input: UtilityFormulaInput = {
           tariff: meter?.tariff ?? '0',
           formula: meter?.formula ?? null,
           zones: meter?.zones ?? [],
           readings: readings ?? [],
           days: null,
+          ...(fields.length === 1 ? moveInput(moveSplitOf(fields[0], move.value)) : {}),
         }
         return {
           queryKey: ['utility-formula-preview', input],
@@ -61,7 +67,7 @@ export function useMonthRows(
   const rows = computed<MonthRowModel[]>(() =>
     lines.value.map((line, index) => {
       const fields = fieldsOf(line)
-      const ready = fields.length ? usedByZone(fields, values.value) : null
+      const ready = fields.length ? usedByZone(fields, values.value, move.value) : null
       const previewed = previews.value[index]?.data?.amount
       const calculated = ready && previewed ? amountText(previewed) : null
       const id = line.item.id
@@ -70,7 +76,7 @@ export function useMonthRows(
           .get(id)
           ?.months.find((month) => month.period === period.value)
           ?.payments.at(-1) ?? null
-      const state = isPaid(line) ? 'paid' : automated(line) ? 'automated' : 'open'
+      const state = isPaid(line) ? 'paid' : 'open'
       const prefill = fields.length
         ? (calculated ?? (line.amount ? amountText(line.amount) : ''))
         : amountText(line.amount ?? 0)

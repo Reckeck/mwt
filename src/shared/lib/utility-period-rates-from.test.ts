@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { defaultRatesFrom } from './rates-from'
+import { defaultRatesFrom } from './utility-period'
 
 const month = (period: string, paid: boolean) => ({ period, payments: paid ? [{} as Transaction] : [] })
 

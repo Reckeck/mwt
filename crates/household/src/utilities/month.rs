@@ -9,6 +9,8 @@ use kopek_base::utilities_formula::{self, FormulaInput, FormulaIssue, ZoneValues
 use kopek_model::VaultDoc;
 use kopek_model::{MeterReading, UtilityItem, UtilityKind};
 
+use super::types::MeterSplit;
+
 /// The meter at the start and at the end of one month.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MonthReadings {
@@ -21,6 +23,9 @@ pub struct MonthReadings {
     pub end_at: (String, u8),
     /// A multi-rate meter: the same per zone; the totals above sum them.
     pub zones: Vec<(String, MonthReadings)>,
+    /// A one-rate meter with a restart in the month: what each meter used.
+    /// `start` is then `end − consumption`.
+    pub split: Option<MeterSplit>,
 }
 
 impl MonthReadings {
@@ -107,9 +112,10 @@ pub fn out_of_order_ids(readings: &[MeterReading]) -> Vec<String> {
     let mut out = Vec::new();
     for reading in readings {
         let zone = reading.zone.as_deref();
-        if last
-            .get(&zone)
-            .is_some_and(|before| reading.value < *before)
+        if !reading.restart
+            && last
+                .get(&zone)
+                .is_some_and(|before| reading.value < *before)
         {
             out.push(reading.id.clone());
         }
@@ -185,6 +191,7 @@ pub fn monthly_readings(doc: &VaultDoc, item_id: &str) -> BTreeMap<String, Month
                 start_at: lead.start_at.clone(),
                 end_at: lead.end_at.clone(),
                 zones: parts,
+                split: None,
             },
         );
     }
@@ -207,20 +214,52 @@ pub(super) fn zone_months(
             continue;
         };
         let base = previous.or((group.len() > 1).then_some(first));
+        let (used, split) = base.map_or((None, None), |base| {
+            let (used, split) = segments(base, group);
+            (Some(used), split)
+        });
         out.insert(
             last.period.clone(),
             MonthReadings {
-                start: base.map(|reading| reading.value),
+                start: used.map(|used| last.value - used),
                 end: last.value,
                 end_id: last.id.clone(),
                 start_at: base.map(MeterReading::sort_key),
                 end_at: last.sort_key(),
                 zones: Vec::new(),
+                split,
             },
         );
         previous = Some(last);
     }
     out
+}
+
+/// The consumption of a month from `base` through its `group` of readings:
+/// the sum of the segments a restart cuts it into, and the split when it has one.
+fn segments(base: &MeterReading, group: &[MeterReading]) -> (Amount, Option<MeterSplit>) {
+    let mut used = Amount::ZERO;
+    let mut segment_start = base.value;
+    let mut last = base.value;
+    let mut cut = None;
+    for reading in group.iter().filter(|reading| reading.id != base.id) {
+        if reading.restart {
+            used += last - segment_start;
+            cut = Some((used, last, reading.value));
+            segment_start = reading.value;
+        }
+        last = reading.value;
+    }
+    let restart = last - segment_start;
+    used += restart;
+    let split = cut.map(|(out, out_reading, in_reading)| MeterSplit {
+        out,
+        restart,
+        was: base.value,
+        out_reading,
+        in_reading,
+    });
+    (used, split)
 }
 
 /// The month a meter is billed for in `period`: its own readings, else the

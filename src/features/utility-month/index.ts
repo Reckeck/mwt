@@ -1,7 +1,7 @@
 export { default as UtilityMonthDialog } from './ui/UtilityMonthDialog.vue'
 export { default as MonthChips } from './ui/MonthChips.vue'
 export { default as MonthPaidLine } from './ui/MonthPaidLine.vue'
-export { automated, isPaid, lastMonths, monthStatus, type MonthStatus } from './lib/month-calc'
+export { isPaid, lastMonths, monthStatus, type MonthStatus } from './lib/month-calc'
 export { useItemTrends } from './model/use-item-trends'
 export { useMonthBills } from './model/use-month-bills'
 export * from './utility-month.types'

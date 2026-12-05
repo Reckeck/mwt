@@ -15,6 +15,7 @@ import { Input } from '@/shared/ui/input'
 import { OptionPicker } from '@/shared/ui/option-picker'
 import { SwitchRow } from '@/shared/ui/switch-row'
 
+import type { NewAccountRequest } from '../model/use-account-create'
 import { createStoreInput, type NewAccountDraft, type NewAccountKindInfo, openingDayError } from '../lib/account-kinds'
 import { useNewProperty } from '../model/use-new-property'
 import NewPropertyFields from './NewPropertyFields.vue'
@@ -27,7 +28,7 @@ import NewPropertyPurchase from './NewPropertyPurchase.vue'
  * «На дату» (Q97) under a sum: the day it was there, so the history starts then; today by default, never ahead.
  */
 const props = defineProps<{ info: NewAccountKindInfo; pending: boolean }>()
-const emit = defineEmits<{ submit: [input: CreateStoreInput] }>()
+const emit = defineEmits<{ submit: [request: NewAccountRequest] }>()
 const { t } = useI18n()
 const settings = useSettingsStore()
 
@@ -59,7 +60,7 @@ const atError = computed(() => {
 const form = useFormValidation(() => ({ name: required(draft.value.name.trim(), 'required'), at: atError.value, ...property.errors() }))
 function submit(event: Event) {
   const input = createStoreInput(props.info, draft.value, fiatRef(draft.value.currency), today)
-  form.submit(() => emit('submit', property.withProperty(input)), event)
+  form.submit(() => emit('submit', { input: property.withProperty(input), rent: property.rentToCreate() }), event)
 }
 const ROW = 'flex min-h-13 w-full items-center justify-between gap-3 text-body'
 const LINE = 'border-b border-border'
@@ -70,7 +71,7 @@ const LINE = 'border-b border-border'
     <FormField for="new-account-name" :label="t('newAccount.name')" required :error="form.error('name')">
       <Input id="new-account-name" v-model="draft.name" autocomplete="off" :aria-invalid="Boolean(form.error('name')) || undefined" />
     </FormField>
-    <NewPropertyFields v-if="property.on.value" v-model="property.draft.value" :error="form.error" />
+    <NewPropertyFields v-if="property.on.value" v-model="property.draft.value" v-model:rent="property.rent.value" :error="form.error" />
     <NewPropertyPurchase v-if="property.priced.value" v-model="property.purchase.value" v-model:currency="property.draft.value.currency" :error="form.error('purchaseFrom')" />
     <FormField v-if="props.info.opening" for="new-account-amount" :hint="t('newAccount.amountHint')">
       <!-- The opening sum and the account's currency are one field (Q105); the currency stays even with no sum. -->

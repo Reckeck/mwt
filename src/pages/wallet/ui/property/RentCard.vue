@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { RentMoveDialog } from '@/features/rent-move'
-import { ContractPages, RentCompanyCallout, contractStatus } from '@/widgets/utility-list'
+import { ContractPages, RentCompanyCallout, contractStatus, useUtilityDraft } from '@/widgets/utility-list'
 import { Money } from '@/entities/currency'
 import { call } from '@/shared/api/ipc'
 import { formatDate } from '@/shared/lib/format'
@@ -17,7 +17,8 @@ import RentMoves from './RentMoves.vue'
 /**
  * «Аренда» of a rented home (mockup 1): the rent and its day, the deposit, «Договор до …» (warm inside the reminder window,
  * red once over), the contract's pages — a tap opens them in full screen — and the company paid: a callout that makes one
- * in a tap while none is linked. Drawn only when the home has a rent item; «Изменить» opens its sheet (the contract).
+ * in a tap while none is linked. Drawn only when the home has a rent item; «Изменить» opens its sheet (the contract); «Переезд» sits next to it,
+ * «Оплатить аренду» opens the rent's payment on its own (the month's bill leaves rent out).
  */
 const props = defineProps<{ store: Store }>()
 const { t } = useI18n()
@@ -32,6 +33,7 @@ const status = computed(() => (terms.value ? contractStatus(terms.value.contract
 const TONE = { ok: 'text-foreground', soon: 'text-warning', expired: 'text-destructive' } as const
 const edit = () => item.value && void router.replace({ query: { ...route.query, item: item.value.id } })
 const moving = ref(false)
+const draft = useUtilityDraft()
 const day = (value: string) => formatDate(`${value}T12:00`)
 </script>
 
@@ -43,7 +45,10 @@ const day = (value: string) => formatDate(`${value}T12:00`)
           <Money :amount="terms.amount" :currency="item.currency" :decimals="0" /> / {{ t('rentContract.perMonth') }} ·
           {{ t('utilityTab.day', { day: terms.due_day }) }}
         </span>
-        <Button type="button" variant="ghost" size="sm" data-rent-edit @click="edit">{{ t('rentContract.edit') }}</Button>
+        <span class="flex shrink-0 items-center">
+          <Button type="button" variant="ghost" size="sm" data-rent-move data-tour="rent-move" @click="moving = true">{{ t('rentMove.short') }}</Button>
+          <Button type="button" variant="ghost" size="sm" data-rent-edit @click="edit">{{ t('rentContract.edit') }}</Button>
+        </span>
       </div>
       <RentMoves :item="item" :items="utilities.data.value ?? []" />
       <span v-if="terms.deposit" class="text-muted-foreground">
@@ -58,10 +63,10 @@ const day = (value: string) => formatDate(`${value}T12:00`)
       </Button>
     </div>
     <div class="py-3"><ContractPages :item-id="item.id" :title="t('rentContract.viewerTitle')" /></div>
-    <div class="py-3"><RentCompanyCallout :item="item" :home-name="props.store.name" /></div>
+    <div class="py-3"><RentCompanyCallout :item="item" :store="props.store" /></div>
     <div class="py-3">
-      <Button type="button" variant="outline" class="h-11 w-full" data-rent-move data-tour="rent-move" @click="moving = true">
-        {{ t('rentMove.action') }}
+      <Button type="button" class="h-11 w-full" :loading="draft.isPending.value" data-rent-pay data-tour="rent-pay" @click="draft.mutate(item.id)">
+        {{ t('rentContract.pay') }}
       </Button>
     </div>
     <RentMoveDialog v-model:open="moving" :item="item" />

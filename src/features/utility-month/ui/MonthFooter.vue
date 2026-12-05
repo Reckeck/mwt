@@ -21,6 +21,8 @@ const props = defineProps<{
   storeError?: string
   paying: boolean
   saving: boolean
+  /** «Только показания» cannot hold a move: the readings around it are saved with the payment. */
+  readingsDisabled?: boolean
 }>()
 const date = defineModel<string>('date', { required: true })
 const storeId = defineModel<string>('storeId', { required: true })
@@ -64,6 +66,7 @@ const today = localDate(new Date())
         variant="outline"
         class="h-11 text-base"
         :loading="props.saving"
+        :disabled="props.readingsDisabled"
         data-month-readings
         @click="emit('readings', $event)"
       >

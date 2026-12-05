@@ -2,6 +2,8 @@
 
 import { money } from './budget-calc'
 import { mockContext, readings, utilities, uuid } from './state'
+import { mockStore } from '../tree'
+import { monthReadings } from './utility-split'
 import { meterBill } from './utility-formula'
 import { itemAt } from '@/shared/lib/utility-rates'
 
@@ -31,7 +33,7 @@ function outOfOrderIds(own: MeterReading[]): string[] {
   for (const entry of own) {
     const zone = (entry.zone ?? '').trim().toLowerCase()
     const before = last.get(zone)
-    if (before !== undefined && Number(entry.value) < before) out.push(entry.id)
+    if (!entry.restart && before !== undefined && Number(entry.value) < before) out.push(entry.id)
     last.set(zone, Number(entry.value))
   }
   return out
@@ -52,10 +54,14 @@ export function utilityTrend(item: UtilityItem): UtilityTrend {
     if (parts.some((part) => !part.month)) return []
     const started = parts.every((part) => part.month?.start)
     const end = parts.reduce((sum, part) => sum + Number(part.month?.last.value), 0)
-    const start = parts.reduce((sum, part) => sum + Number(part.month?.start?.value ?? 0), 0)
+    const moved = perZone.length === 1 && perZone[0].zone === null ? monthReadings(item.id, period, null) : null
+    const restarted = moved?.split ? moved.previous : null
+    const start = restarted
+      ? Number(restarted)
+      : parts.reduce((sum, part) => sum + Number(part.month?.start?.value ?? 0), 0)
     const typed = parts.map((part) => ({
       zone: part.zone,
-      previous: part.month?.start?.value ?? '0',
+      previous: restarted ?? part.month?.start?.value ?? '0',
       current: part.month?.last.value ?? '0',
     }))
     return [
@@ -183,9 +189,9 @@ export function seedUtilityDemo(propertyId: string) {
 }
 
 /** `UtilityBill`'s totals, like `utility_bill` in Rust: the amounts and the unread
- * meters' estimates, without the rent an automation pays; the six months' average. */
+ * meters' estimates, without the rent, which is paid on its own day; the six months' average. */
 export function billTotals(lines: UtilityBillLine[], period: string) {
-  const counted = lines.filter((line) => !('housing' in line.item.kind && line.item.kind.housing.automation_id))
+  const counted = lines.filter((line) => !('housing' in line.item.kind))
   const total = counted.reduce((sum, line) => sum + Number(line.amount ?? line.estimate ?? 0), 0)
   const unread = counted.filter((line) => 'metered' in line.item.kind && line.amount === null).length
   const byMonth = new Map<string, number>()
@@ -219,8 +225,11 @@ export function paymentMonth(meta: { period?: OpPeriod | null; timestamp: string
   return (meta.period?.start ?? meta.timestamp).slice(0, 7)
 }
 
-/** The company a home's bills are paid through: the one linked to its rent item (`payee_of` in Rust). */
+/** The company a home's bills are paid through: the home's own contact, else the one linked to its rent item
+ * (`payee_of` in Rust). */
 export function payeeOf(item: UtilityItem): string | null {
+  const own = mockStore(item.property_id)
+  if (own && !own.parent_id && own.contact_id) return own.contact_id
   for (const entry of utilities) {
     if (entry.property_id === item.property_id && 'housing' in entry.kind && entry.kind.housing.contact_id)
       return entry.kind.housing.contact_id

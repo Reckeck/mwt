@@ -53,6 +53,7 @@ fn pay_november_on_the_fourth(vault: &mut Session, flat: &Flat) -> Vec<Transacti
                 reading: None,
                 reading_day: None,
                 zone_readings: Vec::new(),
+                move_split: None,
             }],
         },
         "UTC",

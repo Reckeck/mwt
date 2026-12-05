@@ -36,7 +36,6 @@
   "utilitiesScreen.billSheet.period": "За период",
   "utilitiesScreen.billSheet.readOn": "показания {date}",
   "utilitiesScreen.billSheet.paid": "оплачено {amount}",
-  "utilitiesScreen.billSheet.rent": "аренда {day}-го",
   "utilitiesScreen.billSheet.asLastTime": "как в прошлый раз",
   "utilitiesScreen.billSheet.unread": "нет показаний",
   "utilitiesScreen.billSheet.unreadAbout": "нет показаний · ≈ {amount}",
@@ -56,7 +55,5 @@
   "utilitiesScreen.empty.add": "Добавить статью",
   "utilitiesScreen.empty.property": "Сначала добавьте недвижимость",
   "utilitiesScreen.item.zones": "Зоны",
-  "utilitiesScreen.item.sum": "Сумма",
-  "utilitiesScreen.billSheet.automated": "платит автоматизация {day}-го",
-  "utilitiesScreen.billSheet.automatedNamed": "платит автоматизация «{name}» {day}-го"
+  "utilitiesScreen.item.sum": "Сумма"
 }

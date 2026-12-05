@@ -861,6 +861,10 @@ pub struct MeterReading {
     /// The tariff zone of a multi-rate meter; `None` for a one-rate one.
     #[serde(default)]
     pub zone: Option<String>,
+    /// A new meter starts here (a move): the readings before it are not its
+    /// base, and it may be below them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub restart: bool,
 }
 
 impl MeterReading {

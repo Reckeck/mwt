@@ -78,6 +78,7 @@ fn pay(fix: &mut Fixture, item: &UtilityItem, period: &str, value: &str) {
                 reading: None,
                 reading_day: None,
                 zone_readings: Vec::new(),
+                move_split: None,
             }],
         },
         "UTC",
@@ -267,13 +268,9 @@ fn the_old_room_ends_the_day_before_and_makes_no_bills_after() {
     assert_eq!(contract_to.as_deref(), Some("2026-12-10"));
     assert_eq!(*automation_id, None);
     assert!(!moved.old.active);
+    // Rent is no part of the month's bill: neither room is listed.
     let bill = utility_bill(&fix.vault.books(), &fix.flat, "2027-01", "UTC", 0).unwrap();
-    let ids: Vec<&str> = bill
-        .lines
-        .iter()
-        .map(|line| line.item.id.as_str())
-        .collect();
-    assert_eq!(ids, [moved.new.id.as_str()]);
+    assert!(bill.lines.is_empty());
     let UtilityKind::Housing { contract_from, .. } = &moved.new.kind else {
         panic!("not rent")
     };

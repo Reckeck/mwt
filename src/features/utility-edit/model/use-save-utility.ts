@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { call } from '@/shared/api/ipc'
 import { PLANNING_KEYS } from '@/shared/lib/planning'
 
-import { utilityInputOf } from '../lib/utility-fields'
+import { utilityInputOf } from '@/shared/lib/utility-input'
 import type { UtilityDialogProps } from '../utility-edit.types'
 import type { UtilityForm } from './use-utility-form'
 

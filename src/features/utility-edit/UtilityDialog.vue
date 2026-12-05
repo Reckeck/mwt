@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarClock, Trash2 } from 'lucide-vue-next'
+import { CalendarClock, Scale, Trash2 } from 'lucide-vue-next'
 
 import { Money } from '@/entities/currency'
 import { ComboStoreNodeSelect } from '@/entities/store'
@@ -37,6 +37,8 @@ import type { UtilityDialogProps } from './utility-edit.types'
  */
 const props = withDefaults(defineProps<UtilityDialogProps>(), { item: null, propertyId: '' })
 const open = defineModel<boolean>('open', { required: true })
+/** «Сверка с формулой»: the sheet that owns the audit dialog opens it for this meter. */
+const emit = defineEmits<{ audit: [item: UtilityItem] }>()
 const { t } = useI18n()
 
 const state = provideUtilityForm(props, open)
@@ -93,6 +95,17 @@ function toggleActive() {
       <RatesFromField v-if="editing && ratesFrom.changed.value" :state="ratesFrom" />
       <Button v-if="editing" type="button" variant="ghost" class="h-11 justify-self-start px-0 text-body" data-utility-backdate-open @click="openBackdate">
         <CalendarClock class="size-4" />{{ t('utilityBackdate.action') }}
+      </Button>
+      <Button
+        v-if="editing && props.item && kind === 'metered'"
+        type="button"
+        variant="ghost"
+        class="h-11 justify-self-start px-0 text-body"
+        data-utility-audit-open
+        data-tour="utility-formula-audit"
+        @click="props.item && emit('audit', props.item)"
+      >
+        <Scale class="size-4" />{{ t('formulaAudit.action') }}
       </Button>
       <ItemRow v-if="editing && props.item" :label="t('utilities.delete')">
         <ConfirmButton

@@ -8,6 +8,8 @@ export interface MeterField {
   stored: string | null
   /** The last field of its meter: the meter's sum is written under it. */
   last: boolean
+  /** The month was paid with a move: what the meter read before and after it (shown as already read). */
+  split: MeterSplit | null
 }
 
 export const fieldKey = (itemId: string, zone: string | null) => `${itemId}|${zone ?? ''}`
@@ -25,6 +27,7 @@ export function meterFields(lines: UtilityBillLine[]): MeterField[] {
           previous: line.previous_reading,
           stored: line.reading,
           last: true,
+          split: line.split ?? null,
         },
       ]
     return line.zones.map((zone, index) => ({
@@ -34,6 +37,7 @@ export function meterFields(lines: UtilityBillLine[]): MeterField[] {
       previous: zone.previous_reading,
       stored: zone.reading,
       last: index === line.zones.length - 1,
+      split: null,
     }))
   })
 }

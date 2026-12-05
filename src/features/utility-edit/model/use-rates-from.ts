@@ -1,8 +1,7 @@
 import { type Ref, computed, ref, watch } from 'vue'
 
+import { defaultRatesFrom } from '@/shared/lib/utility-period'
 import { samePrice } from '@/shared/lib/utility-rates'
-
-import { defaultRatesFrom } from '../lib/rates-from'
 
 export type RatesFromMode = 'next' | 'pick'
 

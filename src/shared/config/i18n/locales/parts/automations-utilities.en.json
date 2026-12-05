@@ -36,7 +36,6 @@
   "utilitiesScreen.billSheet.period": "Period",
   "utilitiesScreen.billSheet.readOn": "read on {date}",
   "utilitiesScreen.billSheet.paid": "paid {amount}",
-  "utilitiesScreen.billSheet.rent": "rent on the {day}",
   "utilitiesScreen.billSheet.asLastTime": "same as last time",
   "utilitiesScreen.billSheet.unread": "no readings",
   "utilitiesScreen.billSheet.unreadAbout": "no readings · ≈ {amount}",
@@ -56,7 +55,5 @@
   "utilitiesScreen.empty.add": "Add an item",
   "utilitiesScreen.empty.property": "Add a property first",
   "utilitiesScreen.item.zones": "Zones",
-  "utilitiesScreen.item.sum": "Sum",
-  "utilitiesScreen.billSheet.automated": "paid by an automation on the {day}",
-  "utilitiesScreen.billSheet.automatedNamed": "paid by «{name}» on the {day}"
+  "utilitiesScreen.item.sum": "Sum"
 }

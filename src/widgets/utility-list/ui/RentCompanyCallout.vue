@@ -13,17 +13,18 @@ import { companyOf, useRentCompany } from '../model/use-rent-company'
 import RelinkPayments from './RelinkPayments.vue'
 
 /**
- * The rent's company on the home's rent card (mockups 1 and 5). Without one: a dashed callout — one tap creates a company
+ * The home's company on its rent card (mockups 1 and 5): the property's own contact, so every utility payment of the
+ * home names it. Without one: a dashed callout — one tap creates a company
  * named after the home and links it, or one is picked from the contacts. With one: «Платим компании X ›» (its page lists
  * every payment) and, while some past payments name none, «Привязать прошлые платежи (N)».
  */
-const props = defineProps<{ item: UtilityItem; homeName: string }>()
+const props = defineProps<{ item: UtilityItem; store: Store }>()
 const { t } = useI18n()
-const company = useRentCompany(() => props.item)
+const company = useRentCompany(() => props.item, () => props.store)
 const contacts = useContacts()
-const contactId = computed(() => companyOf(props.item))
+const contactId = computed(() => companyOf(props.store, props.item))
 const contactName = computed(() => contacts.data.value?.find((entry) => entry.id === contactId.value)?.name ?? '')
-const suggested = computed(() => companyNameOf(props.homeName))
+const suggested = computed(() => companyNameOf(props.store.name))
 const busy = computed(() => company.create.isPending.value || company.link.isPending.value)
 
 async function createAndLink() {

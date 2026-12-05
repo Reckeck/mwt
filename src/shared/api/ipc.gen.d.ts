@@ -500,6 +500,19 @@ type AttachmentPreview = { mime: string,
 data_base64: string, };
 
 /**
+ * One paid month: what the formula gave and what was paid.
+ */
+type AuditMonth = { period: string, consumption: Amount, formula_amount: Amount, paid: Amount, 
+/**
+ * `paid − formula_amount`.
+ */
+diff: Amount, 
+/**
+ * `diff` to `formula_amount`, %; zero when the formula gave nothing.
+ */
+diff_pct: Amount, };
+
+/**
  * Sleep and the lock screen always close the vault, so there is no field for them.
  */
 type AutolockSettings = { enabled: boolean, 
@@ -4872,6 +4885,8 @@ type FirstCard = { name: string,
  */
 currency: string, };
 
+type FitKind = "tariff" | "tariff_fee" | "factor" | "fee";
+
 /**
  * One side of a chain's result.
  */
@@ -4914,6 +4929,33 @@ type ForeignAccountYear = { store_id: string, name: string, country: string, ass
  * ≤ 0.
  */
 outgoing: Amount, end: Amount, };
+
+type FormulaAudit = { months: Array<AuditMonth>, 
+/**
+ * Best first (the smallest largest miss).
+ */
+fits: Array<FormulaFit>, 
+/**
+ * One paid month only: the offer is a guess.
+ */
+note_few_months: boolean, };
+
+/**
+ * A candidate formula fitted to the paid months.
+ */
+type FormulaFit = { kind: FitKind, 
+/**
+ * In the formula syntax, ready to be written to the item.
+ */
+formula: string, tariff: Amount | null, fee: Amount | null, factor: Amount | null, 
+/**
+ * The largest `|paid − fit|` over the months.
+ */
+max_miss: Amount, 
+/**
+ * The largest miss to what was paid, %.
+ */
+max_miss_pct: Amount, matches: boolean, };
 
 /**
  * What is wrong with a formula, worded for the form, and where (1-based character).
@@ -6152,7 +6194,12 @@ day: number | null,
 /**
  * The tariff zone of a multi-rate meter; `None` for a one-rate one.
  */
-zone: string | null, };
+zone: string | null, 
+/**
+ * A new meter starts here (a move): the readings before it are not its
+ * base, and it may be below them.
+ */
+restart?: boolean, };
 
 type MeterReadingInput = { item_id: string, value: Amount, 
 /**
@@ -6167,6 +6214,31 @@ day: number | null,
  * The zone of a multi-rate meter; `None` for a one-rate one.
  */
 zone: string | null, };
+
+/**
+ * What a month's meter used before and after a restart (a move).
+ */
+type MeterSplit = { 
+/**
+ * Used by the old meter, up to the move.
+ */
+out: Amount, 
+/**
+ * Used by the new meter, from the move.
+ */
+restart: Amount, 
+/**
+ * The old meter at the month's start.
+ */
+was: Amount, 
+/**
+ * The old meter at the move-out.
+ */
+out_reading: Amount, 
+/**
+ * The new meter at the move-in.
+ */
+in_reading: Amount, };
 
 /**
  * One row of "Mine".
@@ -6531,6 +6603,12 @@ manual: boolean,
 deposit_delta: Amount, };
 
 type MoveEnvelopeInput = { from: string, to: string, amount: Amount, };
+
+/**
+ * A move inside a month: the old meter's reading on `day - 1`, the new
+ * meter's first reading on `day` (a restart). `day` is 2..=the month's last.
+ */
+type MoveSplitInput = { day: number, out_reading: Amount, in_reading: Amount, };
 
 /**
  * Re-hang a sub-account; `parent_id: None` makes it a top-level wallet.
@@ -7120,7 +7198,12 @@ reading_day: number | null,
 /**
  * A multi-rate meter: the readings per zone (instead of `reading`).
  */
-zone_readings: Array<ZoneReadingInput>, };
+zone_readings: Array<ZoneReadingInput>, 
+/**
+ * A one-rate meter after a move inside the month: the old room's last
+ * reading and the new room's first one.
+ */
+move_split?: MoveSplitInput, };
 
 /**
  * "Pay": money leaves a store for good (a purchase, a bill, interest).
@@ -11737,7 +11820,11 @@ zones: Array<ZoneBillLine>,
  * A meter still waiting for its reading: what it will likely cost —
  * the trend's forecast, else its average («≈ 1 270 ₽»).
  */
-estimate: Amount | null, };
+estimate: Amount | null, 
+/**
+ * The month holds a restart (a move): what each meter used.
+ */
+split?: MeterSplit, };
 
 /**
  * What a meter's bill would be: the form's preview and the bill dialog's
@@ -11751,7 +11838,12 @@ formula: string | null, zones: Array<string>, readings: Array<FormulaZoneReading
 /**
  * Days between the readings; a month when not given.
  */
-days: number | null, };
+days: number | null, 
+/**
+ * A move inside the month: a one-rate meter's consumption is
+ * (out − previous) + (current − in).
+ */
+move_split?: MoveSplitInput, };
 
 type UtilityFormulaPreview = { amount: Amount | null, consumption: Amount | null, issue: FormulaIssue | null, };
 

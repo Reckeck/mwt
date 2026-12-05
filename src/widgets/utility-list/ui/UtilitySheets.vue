@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 
+import { RentMoveDialog } from '@/features/rent-move'
+import { FormulaAuditDialog } from '@/features/utility-formula-audit'
 import { UtilityMonthDialog } from '@/features/utility-month'
 import { BackdateUtilityDialog, UtilityDialog } from '@/features/utility-edit'
 import { call } from '@/shared/api/ipc'
@@ -49,10 +51,26 @@ const askedMonth = computed(() => {
   return typeof value === 'string' && MONTH.test(value) ? value : period
 })
 const shownMonth = useHeldWhileClosed(monthOpen, askedMonth)
+/** «Оформить переезд аренды» of the month sheet: the rent dialog opens over it. */
+const rentMoveItem = ref<UtilityItem | null>(null)
+const rentMoveOpen = ref(false)
+function moveRent(rent: UtilityItem) {
+  rentMoveItem.value = rent
+  rentMoveOpen.value = true
+}
+/** «Сверка с формулой» of an item's sheet or of the month sheet: the audit opens over the month sheet, instead of the item's. */
+const auditId = ref('')
+const auditOpen = ref(false)
+function audit(meter: UtilityItem, from: 'item' | 'month') {
+  auditId.value = meter.id
+  auditOpen.value = true
+  if (from === 'item') itemOpen.value = false
+}
 const historyOpen = flag('history')
 const itemOpen = flag('item')
 
 const items = useQuery({ queryKey: ['utilities'], queryFn: () => call<UtilityItem[]>('list_utility_items') })
+const auditItem = computed(() => items.data.value?.find((entry) => entry.id === auditId.value) ?? null)
 const itemId = computed(() => (typeof route.query.item === 'string' ? route.query.item : ''))
 /** Closing drops `?item=`: the sliding dialog keeps its item instead of turning into a new one. */
 const shownItemId = useHeldWhileClosed(itemOpen, itemId)
@@ -75,9 +93,19 @@ const itemSheetOpen = computed({
 </script>
 
 <template>
-  <UtilityMonthDialog v-model:open="monthOpen" :property-id="props.propertyId" :period="period" :initial="shownMonth" :focus-reading="meterOpen" />
+  <UtilityMonthDialog
+    v-model:open="monthOpen"
+    :property-id="props.propertyId"
+    :period="period"
+    :initial="shownMonth"
+    :focus-reading="meterOpen"
+    @rent-move="moveRent"
+    @audit="(meter) => audit(meter, 'month')"
+  />
+  <FormulaAuditDialog v-model:open="auditOpen" :item="auditItem" />
+  <RentMoveDialog v-model:open="rentMoveOpen" :item="rentMoveItem" />
   <UtilityHistoryDialog v-model:open="historyOpen" :property-id="props.propertyId" />
-  <UtilityDialog v-model:open="itemSheetOpen" :item="item" :property-id="props.propertyId" :kind="newKind">
+  <UtilityDialog v-model:open="itemSheetOpen" :item="item" :property-id="props.propertyId" :kind="newKind" @audit="(meter) => audit(meter, 'item')">
     <template #rent-extra="{ form }"><ContractFields :state="form" /></template>
   </UtilityDialog>
   <BackdateUtilityDialog v-model:open="backdateOpen" :item="backdateItem" />

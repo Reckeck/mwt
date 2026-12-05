@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 
+import { type StorePatch, storeUpdateInput } from '@/entities/store'
 import { call } from '@/shared/api/ipc'
 import { invalidateVaultData } from '@/shared/lib/vault-data'
 
@@ -11,32 +12,7 @@ function useRefresh() {
   }
 }
 
-/** The fields the account settings edit; the rest stays as the account has it. */
-export type StorePatch = Partial<Pick<Store, 'name' | 'note' | 'color' | 'purpose'>>
-
-/**
- * `update_store` with the account's own values and the patch on top; `base` keeps remote edits of other fields. The
- * binding, custody and property are left out (`null` keeps them): the core refuses a field that is not the wallet's
- * own, such as a binding on a top-level bank (Q101). Liability, contact and collateral are replaced on every update, so
- * they go as they are.
- */
-export function storeUpdateInput(store: Store, patch: StorePatch): UpdateStoreInput {
-  return {
-    id: store.id,
-    name: patch.name ?? store.name,
-    color: patch.color ?? store.color,
-    note: patch.note ?? store.note,
-    purpose: patch.purpose ?? store.purpose,
-    binding: null,
-    liability: store.liability,
-    contact_id: store.contact_id,
-    custody: null,
-    property: null,
-    secured_by: store.secured_by,
-    provider: null,
-    base: store,
-  }
-}
+export { type StorePatch, storeUpdateInput }
 
 /** The edit that puts back what an edit changed: the saved account as the base, the fields from before on top. */
 export function storeUndoInput(saved: Store, before: Store): UpdateStoreInput {

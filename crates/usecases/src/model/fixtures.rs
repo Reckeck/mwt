@@ -509,6 +509,7 @@ pub fn full_doc() -> VaultDoc {
         recorded_at: "2026-01-31T00:00:00Z".into(),
         day: Some(15),
         zone: Some("день".into()),
+        restart: false,
     }];
     doc.notification_log = vec![crate::model::notify::NoticeRecord {
         key: "reminder:rem:2026-03-01T09:00:00Z".into(),

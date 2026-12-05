@@ -7,8 +7,10 @@ import { fail, iso, now, readings, remove, replace, utilities, uuid } from './st
 import type { PlanningMockContext } from './state'
 import { backdateUtility, undoUtilityBackdate } from './utility-backdate'
 import { billTotals, monthPeriod, payeeOf, paymentsOf, utilityTrend } from './utility-calc'
+import { utilityFormulaAudit } from './utility-formula-audit'
 import { meterBill, previewFormula } from './utility-formula'
 import { firstPaymentOf, planRentMove } from './utility-move'
+import { monthReadings, writeLineReadings } from './utility-split'
 import { itemAt, nextRates } from '@/shared/lib/utility-rates'
 
 /** The past payments of the rent item's home (rent and utilities) that name no company yet, once one is linked. */
@@ -88,20 +90,10 @@ export function planUtilities(
       const property = ctx.stores.find((store) => store.id === propertyId)
       const payDay = property?.property?.utilities_pay_day ?? null
       const lines: UtilityBillLine[] = utilities
-        .filter((item) => item.active && item.property_id === propertyId)
+        .filter((item) => item.active && item.property_id === propertyId && !('housing' in item.kind))
         .map((item) => {
           const zones = 'metered' in item.kind ? item.kind.metered.zones : []
-          const readingsOf = (zone: string | null) => {
-            const own = readings
-              .filter((entry) => entry.item_id === item.id && (entry.zone ?? null) === zone)
-              .sort((left, right) => left.period.localeCompare(right.period))
-            return {
-              zone,
-              previous: own.filter((entry) => entry.period < period).at(-1)?.value ?? null,
-              current: own.find((entry) => entry.period === period)?.value ?? null,
-            }
-          }
-          const parts = zones.length ? zones.map(readingsOf) : [readingsOf(null)]
+          const parts = (zones.length ? zones : [null]).map((zone) => monthReadings(item.id, period, zone))
           const sum = (key: 'previous' | 'current') =>
             parts.every((part) => part[key] !== null)
               ? String(parts.reduce((total, part) => total + Number(part[key]), 0))
@@ -138,6 +130,7 @@ export function planUtilities(
             paid: money(paid),
             includes_deposit: false,
             credit: first?.credit ?? null,
+            split: zones.length ? undefined : parts[0].split,
             zones: zones.map((zone, index) => ({
               zone,
               previous_reading: parts[index].previous,
@@ -164,26 +157,7 @@ export function planUtilities(
       const saved: Transaction[] = []
       for (const line of input.lines) {
         const item = utilities.find((entry) => entry.id === line.item_id) ?? fail('not found', 'MISSING')
-        const typed = line.zone_readings.length
-          ? line.zone_readings
-          : line.reading
-            ? [{ zone: null, reading: line.reading }]
-            : []
-        for (const { zone, reading } of typed) {
-          const stored = readings.find(
-            (entry) => entry.item_id === item.id && entry.period === input.period && entry.zone === zone,
-          )
-          if (stored) remove(readings, stored.id)
-          readings.push({
-            id: uuid(),
-            item_id: item.id,
-            value: reading,
-            period: input.period,
-            recorded_at: iso(now()),
-            day: line.reading_day ?? null,
-            zone,
-          })
-        }
+        writeLineReadings(line, item.id, input.period)
         const code = item.currency.toUpperCase()
         const ts = input.timestamp || `${input.period}-10T12:00:00Z`
         const tx = ctx.transactionFrom(
@@ -248,6 +222,8 @@ export function planUtilities(
     }
     case 'preview_utility_formula':
       return previewFormula(body as UtilityFormulaInput)
+    case 'utility_formula_audit':
+      return utilityFormulaAudit(args?.itemId)
     case 'get_meter_trend': {
       const item = utilities.find((entry) => entry.id === args?.itemId) ?? fail('not found', 'MISSING')
       return utilityTrend(item)

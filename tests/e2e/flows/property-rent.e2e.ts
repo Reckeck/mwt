@@ -35,6 +35,15 @@ test('a rented flat has no purchase fields, its card reads «Аренда», Cap
   await app.click('#new-property-pay-day')
   await app.waitFor(`return document.querySelector('[data-day-grid] [data-day="5"]') !== null`, 'the day grid')
   await app.click('[data-day-grid] [data-day="5"]')
+  // Rent entered once (owner 05.12): the amount and its day are required, saving without them stops under the field.
+  await app.click('[data-new-account-save]')
+  await app.waitFor(
+    `return document.querySelector('#new-property-rent[aria-invalid="true"]') !== null`,
+    'the rent error',
+  )
+  await app.type('#new-property-rent', '45000')
+  await app.click('#new-property-rent-day')
+  await app.click('[data-day-grid] [data-day="5"]')
   await app.screenshot('q100-create-rented-1280')
   await app.click('[data-new-account-save]')
   await app.waitFor(`return document.querySelector('[data-new-property-next]') !== null`, 'the next step')
@@ -61,25 +70,7 @@ test('a rented flat has no purchase fields, its card reads «Аренда», Cap
   expect(
     await app.page.eval<string>(`return document.querySelector('[data-account-balance] .figure').textContent.trim()`),
   ).toBe('Аренда')
-  // Q100b «Можно»: the row opens the new item with «Аренда» picked and the home's pay day.
-  await app.click('[data-property-row="rented"]')
-  await app.waitFor(
-    `return location.search.includes('item=new') && location.search.includes('kind=housing')`,
-    'the new rent item',
-  )
-  await app.waitFor(
-    `return document.querySelector('[data-overlay="utility"] #utility-amount') !== null`,
-    'the rent fields',
-  )
-  const picked = await app.page.eval<string>(
-    `return document.querySelector('[data-overlay="utility"] [data-state="on"]')?.textContent.trim() ?? ''`,
-  )
-  expect(picked).toBe('Аренда')
-  await app.waitFor(`return document.querySelector('#utility-due')?.textContent.includes('5')`, 'the pay day prefilled')
-  await app.type('#utility-name', 'Q100b rent')
-  await app.type('#utility-amount', '45000')
-  await app.click('[data-overlay="utility"] [data-wizard-save]')
-  await app.waitFor(`return !location.search.includes('item=')`, 'the sheet to close')
+  // The rent item was created with the home: its row shows the rent and the day, and opens the item.
   await app.waitFor(
     `return document.querySelector('[data-property-row="rented"][data-rent-item]') !== null`,
     'the row shows the rent',

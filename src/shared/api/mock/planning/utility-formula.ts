@@ -1,5 +1,7 @@
 /** The meter formula for `pnpm dev`: the grammar of `utilities_formula.rs`, on plain numbers. */
 
+import { splitPrevious } from './utility-split'
+
 const VARIABLES: [string, string][] = [
   ['показание', 'current'],
   ['предыдущее', 'previous'],
@@ -164,6 +166,8 @@ function variables(input: UtilityFormulaInput): Record<string, number> {
         { previous: 0, current: 0 },
       )
     : { previous: Number(of(null)?.previous ?? 0), current: Number(of(null)?.current ?? 0) }
+  if (!input.zones.length && input.move_split)
+    total.previous = Number(splitPrevious(String(total.previous), String(total.current), input.move_split))
   put('', total.previous, total.current)
   for (const { zone, reading } of zoned)
     put(`_${zoneKey(zone)}`, Number(reading?.previous ?? 0), Number(reading?.current ?? 0))

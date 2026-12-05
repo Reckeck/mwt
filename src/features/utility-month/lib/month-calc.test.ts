@@ -27,28 +27,12 @@ const line = (name: string, paid: string, kind: UtilityKind): UtilityBillLine =>
 })
 const bill = (lines: UtilityBillLine[]) => ({ lines }) as UtilityBill
 const fixed: UtilityKind = { static: { amount: '100' } }
-const automatedRent: UtilityKind = {
-  housing: {
-    amount: '900',
-    deposit: null,
-    due_day: 5,
-    automation_id: 'auto',
-    contract_from: null,
-    contract_to: null,
-    remind_days: 30,
-    contact_id: null,
-  },
-}
-
 describe('monthStatus', () => {
-  it('is paid when every counted line is paid, partly for some, none for no payment', () => {
+  it('is paid when every line is paid, partly for some, none for no payment', () => {
     expect(monthStatus(bill([line('a', '5', fixed), line('b', '7', fixed)]))).toBe('paid')
     expect(monthStatus(bill([line('a', '5', fixed), line('b', '0', fixed)]))).toBe('partly')
     expect(monthStatus(bill([line('a', '0', fixed)]))).toBe('none')
     expect(monthStatus(undefined)).toBeNull()
-  })
-  it('leaves rent an automation pays out of the count', () => {
-    expect(monthStatus(bill([line('a', '5', fixed), line('rent', '0', automatedRent)]))).toBe('paid')
   })
 })
 
@@ -67,6 +51,7 @@ describe('typed readings', () => {
     previous,
     stored: null,
     last: false,
+    split: null,
   })
   const fields = [zone('day', '100'), zone('night', '50')]
   it('are ready only when every zone is at or above its previous', () => {

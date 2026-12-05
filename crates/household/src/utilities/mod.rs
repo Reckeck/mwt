@@ -11,6 +11,7 @@
 mod backdate;
 mod bill;
 mod formula;
+mod formula_audit;
 mod items;
 mod month;
 mod pay;
@@ -31,6 +32,7 @@ pub use bill::{utility_bill, utility_payment_draft};
 pub use formula::{
     FormulaZoneReading, UtilityFormulaInput, UtilityFormulaPreview, preview_utility_formula,
 };
+pub use formula_audit::{AuditMonth, FitKind, FormulaAudit, FormulaFit, formula_audit};
 pub use items::{
     payee_of, plan_create_utility, plan_delete_utility, plan_update_utility,
     plan_update_utility_from, utility_item, utility_items,
@@ -49,7 +51,7 @@ pub use rent_move::{
 pub use summary::property_summary;
 pub use trend::meter_trend;
 pub use types::{
-    PayUtilityBillInput, PayUtilityLine, PropertySummary, TREND_MONTHS, UtilityBill,
-    UtilityBillLine, UtilityDraft, UtilityMonth, UtilityPaymentDraft, UtilityTrend, ZoneBillLine,
-    ZoneMonth, ZoneReadingInput,
+    MeterSplit, MoveSplitInput, PayUtilityBillInput, PayUtilityLine, PropertySummary, TREND_MONTHS,
+    UtilityBill, UtilityBillLine, UtilityDraft, UtilityMonth, UtilityPaymentDraft, UtilityTrend,
+    ZoneBillLine, ZoneMonth, ZoneReadingInput,
 };
